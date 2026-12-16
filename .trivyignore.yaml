@@ -1,0 +1,3 @@
+# Each accepted vulnerability needs an id, a statement and an expiry date.
+vulnerabilities: []
+secrets: []

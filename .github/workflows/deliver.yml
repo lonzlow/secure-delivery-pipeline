@@ -1,0 +1,83 @@
+name: deliver
+
+on:
+  workflow_call:
+    inputs:
+      function_name:
+        type: string
+        default: secure-delivery-demo
+      aws_region:
+        type: string
+        default: ap-southeast-2
+      inject_fault:
+        type: boolean
+        default: false
+    secrets:
+      AWS_ROLE_ARN:
+        required: false
+      ECR_REPOSITORY_URL:
+        required: false
+      FUNCTION_URL:
+        required: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --target test -t secure-delivery-test .
+
+  scan-infra:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.10.0"
+      - run: terraform fmt -check -recursive infra
+      - run: terraform -chdir=infra init -backend=false -input=false
+      - run: terraform -chdir=infra validate
+      - run: python -m pip install checkov==3.4.15
+      - run: checkov -d infra --framework terraform --quiet --compact
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the final image and save it before any scanner runs
+        run: >
+          docker buildx build --provenance=false --platform linux/amd64 --target final
+          --output type=docker,dest=image.tar -t secure-delivery-demo:${{ github.sha }} .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
+  scan-image:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+      # trivy-action v0.35.0 and Trivy v0.69.3 are the versions the GHSA-69fq-xp46-6x23 advisory lists as safe
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          input: image.tar
+          scanners: vuln,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          version: v0.69.3
+          trivyignores: .trivyignore.yaml

@@ -1,0 +1,26 @@
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      inject_fault:
+        description: "Deploy a version that fails on GET / (rollback demo)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    uses: ./.github/workflows/deliver.yml
+    with:
+      inject_fault: ${{ inputs.inject_fault || false }}
+    secrets:
+      AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+      ECR_REPOSITORY_URL: ${{ secrets.ECR_REPOSITORY_URL }}
+      FUNCTION_URL: ${{ secrets.FUNCTION_URL }}
