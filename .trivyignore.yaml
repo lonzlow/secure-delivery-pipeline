@@ -79,4 +79,7 @@ vulnerabilities:
   - id: CVE-2026-97689
     statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
     expired_at: 2027-01-17
+  - id: GHSA-6v7p-g79w-8964
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18 (msgpack in the image's site-packages). Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
 secrets: []
