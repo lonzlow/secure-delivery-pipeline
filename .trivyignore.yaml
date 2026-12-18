@@ -1,3 +1,85 @@
-# Each accepted vulnerability needs an id, a statement and an expiry date.
-vulnerabilities: []
+# Accepted base-image findings. Each entry expires after 30 days and must be re-decided.
+# Owner decision: 2026-12-18. Replace with a newer base image as soon as one is published.
+vulnerabilities:
+  - id: CVE-2025-47273
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-107364
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-112319
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-112320
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-112321
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-112322
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-112323
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-114613
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119079
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119371
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119372
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119373
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119375
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119376
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119378
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-119586
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-129975
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-136270
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-44842
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-71199
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-71200
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-84243
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-95520
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-95521
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-97687
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: CVE-2026-97689
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18. Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
+  - id: GHSA-6v7p-g79w-8964
+    statement: "Fixed upstream, but not in the base image's package repo as of 2026-12-18 (msgpack in the image's site-packages). Revisit when AWS publishes a newer Lambda Python base image."
+    expired_at: 2027-01-17
 secrets: []
