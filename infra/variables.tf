@@ -17,3 +17,8 @@ variable "budget_email" {
   description = "Address for budget alerts; set in the gitignored terraform.tfvars"
   type        = string
 }
+
+variable "github_oidc_subject" {
+  description = "Exact OIDC subject for the production environment, read with: gh api repos/OWNER/REPO/actions/oidc/customization/sub"
+  type        = string
+}
