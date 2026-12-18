@@ -1,6 +1,6 @@
 # Lambda Python base; Python 3.13 is the runtime the function uses.
 # Pinned by digest so every build starts from the same image.
-FROM public.ecr.aws/lambda/python@sha256:c7be022ec2f81332c7e777616d3d39d9808723d31fb1f715f0dec8f2ab6af804 AS base
+FROM public.ecr.aws/lambda/python@sha256:cb07232b2c06ad9e488d0f14b1837fc4c86151e5d5b6f215c7c0eecfa58c4811 AS base
 # Applies any updates the base image's package repo offers; it does not fix the findings in .trivyignore.yaml.
 RUN dnf -y update && dnf clean all
 WORKDIR ${LAMBDA_TASK_ROOT}
