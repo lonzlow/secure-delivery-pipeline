@@ -26,3 +26,12 @@ def test_trivy_ignores_unfixed_vulnerabilities():
     steps = jobs()["scan-image"]["steps"]
     trivy = [s for s in steps if "trivy-action" in str(s.get("uses", ""))]
     assert trivy and str(trivy[0]["with"]["ignore-unfixed"]).lower() == "true"
+
+
+def test_production_deploys_queue_and_never_overlap():
+    c = jobs()["deploy"]["concurrency"]
+    assert c["group"] == "production-deploy" and c["cancel-in-progress"] is False
+
+
+def test_deploy_only_runs_on_main():
+    assert "refs/heads/main" in jobs()["deploy"]["if"]
