@@ -39,12 +39,7 @@ IAM permissions, the canary traffic shift, the alarm and the rollback. The fake 
 
 ## AWS status
 
-- **Original account:** suspended. Not usable.
-- **Friend's account:** not used. Should not be used.
-- **Institutional organization account:** blocked. An organization service control policy denies `s3:CreateBucket`, and only that organization's admins can change it. Not usable for this project.
-- **Personal account:** in progress. Owner is setting it up with a personal email and own card.
-- **Local CLI profile `sdp-bootstrap`:** points at the institutional account. No longer used; the setup script uses a new profile, `sdp-personal`.
-- **Access key CSV:** downloaded from the institutional account, now in `~/.aws/terrraform-bootstrap_accessKeys.csv`. Delete it. Delete that access key in the institutional account's IAM console too.
+Waiting for a personal AWS account. Nothing has been applied to AWS yet.
 
 ## Next steps
 
@@ -56,7 +51,6 @@ IAM permissions, the canary traffic shift, the alarm and the rollback. The fake 
 6. Rollback proof: `gh workflow run pipeline.yml --ref main -f inject_fault=true`. Expect a red run with the old version still live.
 7. Recovery: wait for the alarm to clear, then merge a small change. Expect a green deploy.
 8. Test the kill switch and undo it. Put the run links in the README where it says *pending*.
-9. Delete the old `sdp-bootstrap` profile and its access key.
 
 ## Follow-up ideas (after this project)
 
