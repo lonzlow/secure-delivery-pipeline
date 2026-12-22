@@ -1,4 +1,5 @@
 """Runs the deploy job's shell steps the way GitHub Actions does, with fake aws, docker and curl commands."""
+import json
 import os
 import shutil
 import subprocess
@@ -87,6 +88,10 @@ def test_clean_release(tmp_path):
     assert positions == sorted(positions)
     assert "curl" in calls.read_text()
     assert "stop-deployment" not in calls.read_text()
+    appspec = json.loads((tmp_path / "revision.json").read_text())["appSpecContent"]["content"]
+    assert '"version":0.0' in appspec
+    assert json.loads(appspec)["Resources"][0]["app"]["Properties"] == {
+        "Name": "secure-delivery-demo", "Alias": "live", "CurrentVersion": "1", "TargetVersion": "2"}
 
 
 def test_image_already_pushed_is_not_pushed_again(tmp_path):

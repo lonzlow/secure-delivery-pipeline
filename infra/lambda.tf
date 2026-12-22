@@ -28,7 +28,6 @@ resource "aws_lambda_function" "app" {
   #checkov:skip=CKV_AWS_117:Lambda is outside a VPC on purpose: it has no private resources and a VPC would add NAT cost
   #checkov:skip=CKV_AWS_173:Env vars hold no secrets (only a version string and a fault switch), so the AWS-managed key is enough
   #checkov:skip=CKV_AWS_272:Code signing is out of scope for a demo; images are verified by digest and Trivy instead
-  #checkov:skip=CKV_AWS_301:Public demo endpoint: anyone with the URL may call it, by design
   #checkov:skip=CKV_AWS_50:X-Ray tracing adds cost and this demo has no downstream services to trace
   function_name = var.function_name
   role          = aws_iam_role.lambda.arn
@@ -70,29 +69,10 @@ resource "aws_lambda_alias" "live" {
 }
 
 # Public URL for the demo. Anyone with the link can call it, which is why the URL is the cost risk.
+# With auth NONE the provider also adds the two public permissions. Adding them here as well conflicts on apply.
 resource "aws_lambda_function_url" "app" {
   #checkov:skip=CKV_AWS_258:Public demo URL with auth NONE, as designed; the kill switch and budget alert cap the risk
   function_name      = aws_lambda_function.app.function_name
   qualifier          = aws_lambda_alias.live.name
   authorization_type = "NONE"
-}
-
-resource "aws_lambda_permission" "url_invoke" {
-  #checkov:skip=CKV_AWS_301:Public demo endpoint: the Function URL permission must allow any caller, by design
-  statement_id           = "FunctionURLAllowPublicAccess"
-  action                 = "lambda:InvokeFunctionUrl"
-  function_name          = aws_lambda_function.app.function_name
-  qualifier              = aws_lambda_alias.live.name
-  principal              = "*"
-  function_url_auth_type = "NONE"
-}
-
-resource "aws_lambda_permission" "url_invoke_fn" {
-  #checkov:skip=CKV_AWS_301:Public demo endpoint: the Function URL permission must allow any caller, by design
-  statement_id             = "FunctionURLInvokeAllowPublicAccess"
-  action                   = "lambda:InvokeFunction"
-  function_name            = aws_lambda_function.app.function_name
-  qualifier                = aws_lambda_alias.live.name
-  principal                = "*"
-  invoked_via_function_url = true
 }

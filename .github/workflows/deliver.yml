@@ -179,8 +179,9 @@ jobs:
         if: steps.live.outputs.done == 'false'
         run: |
           set -euo pipefail
-          jq -n --arg fn "$FN" --arg cur "$CURRENT" --arg new "$NEW" \
-            '{revisionType: "AppSpecContent", appSpecContent: {content: ({version: 0.0, Resources: [{myLambdaFunction: {Type: "AWS::Lambda::Function", Properties: {Name: $fn, Alias: "live", CurrentVersion: $cur, TargetVersion: $new}}}]} | tostring)}}' > revision.json
+          # printf, not jq, writes the version: some jq releases turn 0.0 into 0, which CodeDeploy rejects.
+          APPSPEC=$(printf '{"version":0.0,"Resources":[{"app":{"Type":"AWS::Lambda::Function","Properties":{"Name":"%s","Alias":"live","CurrentVersion":"%s","TargetVersion":"%s"}}}]}' "$FN" "$CURRENT" "$NEW")
+          jq -n --arg content "$APPSPEC" '{revisionType: "AppSpecContent", appSpecContent: {content: $content}}' > revision.json
           DEPLOY_ID=$(aws deploy create-deployment --region "$REGION" --application-name "$FN" \
             --deployment-group-name "$FN" --deployment-config-name CodeDeployDefault.LambdaCanary10Percent5Minutes \
             --revision file://revision.json --query deploymentId --output text)
