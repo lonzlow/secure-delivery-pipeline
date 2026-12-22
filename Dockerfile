@@ -1,11 +1,13 @@
 # Lambda Python base; Python 3.13 is the runtime the function uses.
 # Pinned by digest so every build starts from the same image.
-FROM public.ecr.aws/lambda/python@sha256:c7be022ec2f81332c7e777616d3d39d9808723d31fb1f715f0dec8f2ab6af804 AS base
-# Applies any updates the base image's package repo offers; it does not fix the findings in .trivyignore.yaml.
-RUN dnf -y update && dnf clean all
+# The tag stays next to the digest so Dependabot keeps to Python 3.13.
+FROM public.ecr.aws/lambda/python:3.13@sha256:52dd585ea7dcaf2f13d7fc3c8413472c9afac1747dd56177e37bdaa94852c23a AS base
+# Amazon Linux locks dnf to the image's own release, so without --releasever=latest no security fix is ever found.
+RUN dnf -y upgrade --releasever=latest && dnf clean all
 WORKDIR ${LAMBDA_TASK_ROOT}
 
 FROM base AS test
+RUN dnf -y install jq
 COPY requirements-dev.txt ./
 RUN python -m pip install -r requirements-dev.txt
 COPY pyproject.toml ./
@@ -15,5 +17,7 @@ COPY .github ./.github
 RUN python -m pytest -q
 
 FROM base AS final
+# pip bundles its own vulnerable libraries and the running function never uses it.
+RUN python -m pip uninstall -y pip
 COPY app ./app
 CMD ["app.handler.handler"]

@@ -8,12 +8,12 @@ variable "function_name" {
   default = "secure-delivery-demo"
 }
 
-variable "github_repository" {
-  description = "OWNER/REPO that deploys this infrastructure"
+variable "budget_email" {
+  description = "Address for budget alerts; set in the gitignored terraform.tfvars"
   type        = string
 }
 
-variable "budget_email" {
-  description = "Address for budget alerts; set in the gitignored terraform.tfvars"
+variable "github_oidc_subject" {
+  description = "Exact OIDC subject for the production environment, read with: gh api repos/OWNER/REPO/actions/oidc/customization/sub"
   type        = string
 }
