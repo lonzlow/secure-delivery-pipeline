@@ -35,3 +35,8 @@ def test_production_deploys_queue_and_never_overlap():
 
 def test_deploy_only_runs_on_main():
     assert "refs/heads/main" in jobs()["deploy"]["if"]
+
+
+def test_deploy_waits_for_the_enable_switch():
+    # Without an AWS account the job is skipped, so main stays green.
+    assert "vars.DEPLOY_ENABLED == 'true'" in jobs()["deploy"]["if"]

@@ -85,7 +85,8 @@ jobs:
 
   deploy:
     needs: [test, scan-infra, build, scan-image]
-    if: github.ref == 'refs/heads/main'
+    # DEPLOY_ENABLED is a repository variable. Until AWS is set up this job is skipped and main stays green.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 20
@@ -98,14 +99,24 @@ jobs:
     env:
       FN: ${{ inputs.function_name }}
       REGION: ${{ inputs.aws_region }}
+      ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
       ECR_URL: ${{ secrets.ECR_REPOSITORY_URL }}
+      FUNCTION_URL: ${{ secrets.FUNCTION_URL }}
       SHA: ${{ github.sha }}
       FAULT: ${{ inputs.inject_fault && 'true' || 'false' }}
     steps:
+      - name: Check that the deploy secrets are set
+        # Without FUNCTION_URL the canary would get no traffic and pass untested.
+        run: |
+          : "${ROLE_ARN:?secret AWS_ROLE_ARN is not set}"
+          : "${ECR_URL:?secret ECR_REPOSITORY_URL is not set}"
+          : "${FUNCTION_URL:?secret FUNCTION_URL is not set}"
+
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ inputs.aws_region }}
+          mask-aws-account-id: true
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -149,6 +160,7 @@ jobs:
             --environment "Variables={APP_VERSION=$SHA,INJECT_FAULT=$FAULT}"
           aws lambda wait function-updated-v2 --region "$REGION" --function-name "$FN"
           NEW=$(aws lambda publish-version --region "$REGION" --function-name "$FN" --query Version --output text)
+          aws lambda wait published-version-active --region "$REGION" --function-name "$FN" --qualifier "$NEW"
           CURRENT=$(aws lambda get-alias --region "$REGION" --function-name "$FN" --name live --query FunctionVersion --output text)
           echo "NEW=$NEW" >> "$GITHUB_ENV"
           echo "CURRENT=$CURRENT" >> "$GITHUB_ENV"
@@ -176,15 +188,11 @@ jobs:
 
       - name: Send traffic to the public URL during the canary
         if: steps.live.outputs.done == 'false'
-        env:
-          FUNCTION_URL: ${{ secrets.FUNCTION_URL }}
         run: |
-          set -uo pipefail
-          ( while true; do curl -s -o /dev/null "$FUNCTION_URL" || true; sleep 0.5; done ) &
+          set -euo pipefail
+          ( while true; do curl -s -m 10 -o /dev/null "$FUNCTION_URL" || true; sleep 0.5; done ) &
+          trap "kill $!" EXIT
           aws deploy wait deployment-successful --region "$REGION" --deployment-id "$DEPLOY_ID"
-          RESULT=$?
-          kill "$!" 2>/dev/null || true
-          exit $RESULT
 
       - name: Roll back if the run was cancelled or failed mid-deploy
         if: ${{ cancelled() || failure() }}
