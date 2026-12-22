@@ -3,3 +3,9 @@
 terraform.tfvars
 __pycache__/
 .pytest_cache/
+
+# AWS access key exports (never commit)
+*accessKeys*.csv
+
+# Local settings and secrets
+.env*
