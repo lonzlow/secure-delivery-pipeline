@@ -33,6 +33,8 @@ The work is finished when all of these hold on one branch:
 | Deploy job runs on every push to `main` | `main` is red until AWS exists | Run it only when the repository variable `DEPLOY_ENABLED` is `true` |
 | Traffic step relies on code after a failing command, but Actions runs `bash -e` | On rollback the step dies early and leaves the traffic loop running | Stop the loop with a `trap` |
 | ECR has no policy for Lambda, and the pipeline role lacks `ecr:GetDownloadUrlForLayer` | Updating the function's image can be refused | Add a repository policy and the permission |
+| Terraform adds public URL permissions that the AWS provider also adds, one with the same ID | First apply can fail with a conflict. Found in the rehearsal | Remove both resources |
+| Update commands print the AWS account ID | It shows in public logs | Mask it |
 | `github_repository` variable is required but unused | Pointless prompt | Remove it |
 | README says teardown keeps the budget | Wrong: `terraform destroy` removes it | Correct the README |
 | Base image pinned by digest with no tag | Dependabot PR 2 moves Python 3.13 to 3.15 | Pin `python:3.13@sha256:...` |
@@ -52,7 +54,7 @@ The work is finished when all of these hold on one branch:
 
 **Setup script** *(builder)*. `scripts/go-live.sh <account-id> <budget-email>`, run in Git Bash. It can be run again safely. In order:
 
-1. Check the signed-in account equals `<account-id>`, and stop if not. The owner's `sdp-bootstrap` profile still points at an institution's account, so this check matters.
+1. Check the signed-in account equals `<account-id>`, and stop if not. The owner's laptop has profiles for other accounts, so this check matters.
 2. Create the state bucket `sdp-tfstate-<account-id>`: versioned, encrypted, private.
 3. Write `infra/terraform.tfvars` (gitignored) with the email and the OIDC subject. The subject prefix is read from GitHub.
 4. Apply only the ECR repository, then build and push the `bootstrap` image if it is missing.
@@ -60,7 +62,7 @@ The work is finished when all of these hold on one branch:
 6. Check that the public URL answers.
 7. Set the three GitHub secrets, then `DEPLOY_ENABLED=true`.
 
-**Credentials** *(builder)*. `aws login` gives short-lived credentials from a console sign-in. This replaces the earlier plan of an admin user with an access key, and matches the original spec.
+**Credentials** *(builder)*. `aws login` gives short-lived credentials from a console sign-in. The script uses a new profile, `sdp-personal`, because an old profile's stored key could be used instead of the new sign-in. This replaces the earlier plan of an admin user with an access key, and matches the original spec.
 
 **Offline checks.**
 
