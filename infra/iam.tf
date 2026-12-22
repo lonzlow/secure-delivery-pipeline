@@ -64,11 +64,18 @@ resource "aws_iam_role_policy" "pipeline" {
         Sid    = "CodeDeployCanary"
         Effect = "Allow"
         Action = [
-          "codedeploy:CreateDeployment", "codedeploy:GetDeployment", "codedeploy:StopDeployment",
+          "codedeploy:CreateDeployment", "codedeploy:GetDeployment",
           "codedeploy:GetDeploymentConfig", "codedeploy:GetApplicationRevision",
           "codedeploy:RegisterApplicationRevision",
         ]
         Resource = [local.app_arn, local.group_arn, "arn:aws:codedeploy:${var.region}:${data.aws_caller_identity.current.account_id}:deploymentconfig:*"]
+      },
+      {
+        # AWS defines no resource type for StopDeployment, so it cannot be limited to one deployment group.
+        Sid      = "CodeDeployStop"
+        Effect   = "Allow"
+        Action   = ["codedeploy:StopDeployment"]
+        Resource = "*"
       },
     ]
   })

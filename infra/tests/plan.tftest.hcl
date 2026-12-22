@@ -29,6 +29,17 @@ run "pipeline_role_trusts_only_this_repos_production_environment" {
   }
 }
 
+run "pipeline_can_stop_a_deployment" {
+  assert {
+    # AWS defines no resource type for StopDeployment, so a specific ARN may never match.
+    condition = anytrue([
+      for s in jsondecode(aws_iam_role_policy.pipeline.policy).Statement :
+      contains(flatten([s.Action]), "codedeploy:StopDeployment") && s.Resource == "*"
+    ])
+    error_message = "Without this a cancelled release would keep going, untested."
+  }
+}
+
 run "lambda_can_pull_the_image" {
   assert {
     condition = (

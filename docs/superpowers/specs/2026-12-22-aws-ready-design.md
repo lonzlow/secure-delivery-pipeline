@@ -35,6 +35,7 @@ The work is finished when all of these hold on one branch:
 | ECR has no policy for Lambda, and the pipeline role lacks `ecr:GetDownloadUrlForLayer` | Updating the function's image can be refused | Add a repository policy and the permission |
 | Terraform adds public URL permissions that the AWS provider also adds, one with the same ID | First apply can fail with a conflict. Found in the rehearsal | Remove both resources |
 | Update commands print the AWS account ID | It shows in public logs | Mask it |
+| Role limits `StopDeployment` to an ARN, but AWS defines no resource type for it | A cancelled canary may carry on | Allow it on `*` |
 | `github_repository` variable is required but unused | Pointless prompt | Remove it |
 | README says teardown keeps the budget | Wrong: `terraform destroy` removes it | Correct the README |
 | Base image pinned by digest with no tag | Dependabot PR 2 moves Python 3.13 to 3.15 | Pin `python:3.13@sha256:...` |

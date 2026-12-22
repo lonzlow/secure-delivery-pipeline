@@ -9,6 +9,7 @@ ACCOUNT=${1:?usage: scripts/go-live.sh <aws-account-id> <budget-alert-email>}
 EMAIL=${2:?usage: scripts/go-live.sh <aws-account-id> <budget-alert-email>}
 export AWS_PROFILE=${AWS_PROFILE:-sdp-personal}
 export AWS_REGION=ap-southeast-2
+unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN # leftover keys would override the sign-in
 export MSYS_NO_PATHCONV=1 # stops Git Bash rewriting arguments that look like paths
 FN=secure-delivery-demo
 BUCKET="sdp-tfstate-$ACCOUNT"
@@ -16,13 +17,9 @@ BUCKET="sdp-tfstate-$ACCOUNT"
 die() { echo "STOPPED: $*" >&2; exit 1; }
 step() { printf '\n== %s\n' "$*"; }
 
-# Terraform gets the short-lived credentials directly, refreshed for each call.
-tf() (
-  creds=$(aws configure export-credentials --profile "$AWS_PROFILE" --format env)
-  eval "$creds"
-  unset AWS_PROFILE
-  terraform -chdir=infra "$@"
-)
+# This profile fetches fresh credentials whenever Terraform needs them, so they cannot expire at a prompt.
+TF_PROFILE=sdp-terraform
+tf() { AWS_PROFILE=$TF_PROFILE terraform -chdir=infra "$@"; }
 
 step "Checking tools and the AWS account"
 for tool in aws terraform docker gh curl; do
@@ -32,6 +29,12 @@ docker info >/dev/null 2>&1 || die "Docker is not running"
 ACTUAL=$(aws sts get-caller-identity --query Account --output text) ||
   die "not signed in; run: aws login --profile $AWS_PROFILE"
 [ "$ACTUAL" = "$ACCOUNT" ] || die "profile $AWS_PROFILE is signed in to account $ACTUAL, not $ACCOUNT"
+
+# "aws login" does not save the region, and the README's commands rely on it.
+aws configure set region "$AWS_REGION" --profile "$AWS_PROFILE"
+aws configure set region "$AWS_REGION" --profile "$TF_PROFILE"
+aws configure set credential_process \
+  "aws configure export-credentials --profile $AWS_PROFILE --format process" --profile "$TF_PROFILE"
 
 step "State bucket $BUCKET"
 if ! aws s3api head-bucket --bucket "$BUCKET" >/dev/null 2>&1; then

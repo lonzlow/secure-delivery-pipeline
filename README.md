@@ -54,7 +54,7 @@ scripts/go-live.sh <aws-account-id> <budget-alert-email>
 gh workflow run pipeline.yml --ref main
 ```
 
-The script stops if you are signed in to a different account. It creates the state bucket, applies the Terraform (you confirm each plan), pushes the first image, checks the public URL and stores the GitHub secrets. Its last step sets the repository variable `DEPLOY_ENABLED` to `true`. Until then the deploy job is skipped and `main` stays green. If it stops halfway, run it again.
+The script stops if you are signed in to a different account. It saves the region and adds an `sdp-terraform` profile that keeps Terraform signed in. Then it creates the state bucket, applies the Terraform (you confirm each plan), pushes the first image, checks the public URL and stores the GitHub secrets. Its last step sets the repository variable `DEPLOY_ENABLED` to `true`. Until then the deploy job is skipped and `main` stays green. If it stops halfway, run it again.
 
 **Rollback demo:** `gh workflow run pipeline.yml --ref main -f inject_fault=true`. The run should go red and the old version should stay live.
 
@@ -79,8 +79,7 @@ Expected cost is under $1 a month. A $5 budget sends an email, but it does not s
 
   ```bash
   gh variable set DEPLOY_ENABLED --body false
-  eval "$(aws configure export-credentials --profile sdp-personal --format env)"
-  terraform -chdir=infra destroy
+  AWS_PROFILE=sdp-terraform terraform -chdir=infra destroy
   ```
 
 ## Reuse

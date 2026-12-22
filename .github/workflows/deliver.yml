@@ -191,7 +191,7 @@ jobs:
         if: steps.live.outputs.done == 'false'
         run: |
           set -euo pipefail
-          ( while true; do curl -s -m 10 -o /dev/null "$FUNCTION_URL" || true; sleep 0.5; done ) &
+          ( while true; do curl -s -m 10 -o /dev/null "$FUNCTION_URL" & sleep 0.5; done ) &
           trap "kill $!" EXIT
           aws deploy wait deployment-successful --region "$REGION" --deployment-id "$DEPLOY_ID"
 
@@ -199,5 +199,8 @@ jobs:
         if: ${{ cancelled() || failure() }}
         run: |
           if [ -n "${DEPLOY_ID:-}" ]; then
-            aws deploy stop-deployment --region "$REGION" --deployment-id "$DEPLOY_ID" --auto-rollback-enabled || true
+            case "$(aws deploy get-deployment --region "$REGION" --deployment-id "$DEPLOY_ID" --query deploymentInfo.status --output text)" in
+              Succeeded | Failed | Stopped) echo "Deployment $DEPLOY_ID has already ended" ;;
+              *) aws deploy stop-deployment --region "$REGION" --deployment-id "$DEPLOY_ID" --auto-rollback-enabled ;;
+            esac
           fi

@@ -27,6 +27,7 @@ case "$1 $2" in
   "lambda invoke") echo "{\"statusCode\": $SMOKE_STATUS}" > out.json ;;
   "deploy create-deployment") echo d-TEST ;;
   "deploy wait") sleep 1; exit "$CANARY_EXIT" ;;
+  "deploy get-deployment") echo "$DEPLOY_STATUS" ;;
 esac
 """
 FAKE_OTHER = '#!/bin/bash\necho "$(basename "$0") $*" >> "$CALLS"\n'
@@ -51,7 +52,7 @@ def run_deploy(tmp_path, **scenario):
         "ROLE_ARN": "arn:aws:iam::123456789012:role/pipeline",
         "ECR_URL": "123456789012.dkr.ecr.ap-southeast-2.amazonaws.com/secure-delivery-demo",
         "FUNCTION_URL": "https://demo.example/",
-        "IMAGE_MISSING": "1", "LIVE_SHA": "old", "SMOKE_STATUS": "200", "CANARY_EXIT": "0",
+        "IMAGE_MISSING": "1", "LIVE_SHA": "old", "SMOKE_STATUS": "200", "CANARY_EXIT": "0", "DEPLOY_STATUS": "Stopped",
         **scenario,
     }
     failed = None
@@ -113,10 +114,16 @@ def test_failed_smoke_test_releases_nothing(tmp_path):
 def test_rollback_fails_the_run_and_stops_traffic(tmp_path):
     failed, calls = run_deploy(tmp_path, CANARY_EXIT="255")
     assert failed.startswith("Send traffic")
-    assert "stop-deployment" in calls.read_text()
+    assert "stop-deployment" not in calls.read_text()  # CodeDeploy has already stopped it
     after = calls.read_text().count("curl")
     time.sleep(1.5)
     assert calls.read_text().count("curl") == after, "traffic loop is still running"
+
+
+def test_interrupted_canary_is_stopped(tmp_path):
+    failed, calls = run_deploy(tmp_path, CANARY_EXIT="255", DEPLOY_STATUS="InProgress")
+    assert failed.startswith("Send traffic")
+    assert "stop-deployment" in calls.read_text()
 
 
 @pytest.mark.parametrize("setting", ["ROLE_ARN", "ECR_URL", "FUNCTION_URL"])
