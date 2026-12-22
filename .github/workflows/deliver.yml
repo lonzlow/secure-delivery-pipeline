@@ -41,6 +41,7 @@ jobs:
       - run: terraform fmt -check -recursive infra
       - run: terraform -chdir=infra init -backend=false -input=false
       - run: terraform -chdir=infra validate
+      - run: terraform -chdir=infra test
       - run: python -m pip install checkov==3.4.15
       - run: checkov -d infra --framework terraform --quiet --compact
 

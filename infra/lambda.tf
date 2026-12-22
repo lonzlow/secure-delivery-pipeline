@@ -47,7 +47,11 @@ resource "aws_lambda_function" "app" {
     }
   }
 
-  depends_on = [aws_cloudwatch_log_group.app, aws_iam_role_policy_attachment.lambda_logs]
+  depends_on = [
+    aws_cloudwatch_log_group.app,
+    aws_ecr_repository_policy.app,
+    aws_iam_role_policy_attachment.lambda_logs,
+  ]
 
   lifecycle {
     ignore_changes = [image_uri, environment]
