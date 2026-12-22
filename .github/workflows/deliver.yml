@@ -82,3 +82,113 @@ jobs:
           exit-code: "1"
           version: v0.69.3
           trivyignores: .trivyignore.yaml
+
+  deploy:
+    needs: [test, scan-infra, build, scan-image]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FN: ${{ inputs.function_name }}
+      REGION: ${{ inputs.aws_region }}
+      ECR_URL: ${{ secrets.ECR_REPOSITORY_URL }}
+      SHA: ${{ github.sha }}
+      FAULT: ${{ inputs.inject_fault && 'true' || 'false' }}
+    steps:
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ inputs.aws_region }}
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      - name: Load image and log in to ECR
+        run: |
+          set -euo pipefail
+          docker load -i image.tar
+          aws ecr get-login-password --region "$REGION" | docker login --username AWS --password-stdin "${ECR_URL%%/*}"
+
+      - name: Push the image unless this tag already exists
+        run: |
+          set -euo pipefail
+          if aws ecr describe-images --region "$REGION" --repository-name "$FN" --image-ids imageTag="$SHA" >/dev/null 2>&1; then
+            echo "Tag $SHA already in ECR; skipping push"
+          else
+            docker tag "secure-delivery-demo:$SHA" "$ECR_URL:$SHA"
+            docker push "$ECR_URL:$SHA"
+          fi
+
+      - name: Stop if this exact release is already live
+        id: live
+        run: |
+          set -euo pipefail
+          VARS=$(aws lambda get-function-configuration --region "$REGION" --function-name "$FN" --qualifier live --query 'Environment.Variables' --output json)
+          if [ "$(echo "$VARS" | jq -r '.APP_VERSION')" = "$SHA" ] && [ "$(echo "$VARS" | jq -r '.INJECT_FAULT')" = "$FAULT" ]; then
+            echo "Already live; nothing to do"
+            echo "done=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "done=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update the function code and config, then publish a version
+        if: steps.live.outputs.done == 'false'
+        run: |
+          set -euo pipefail
+          aws lambda update-function-code --region "$REGION" --function-name "$FN" --image-uri "$ECR_URL:$SHA"
+          aws lambda wait function-updated-v2 --region "$REGION" --function-name "$FN"
+          aws lambda update-function-configuration --region "$REGION" --function-name "$FN" \
+            --environment "Variables={APP_VERSION=$SHA,INJECT_FAULT=$FAULT}"
+          aws lambda wait function-updated-v2 --region "$REGION" --function-name "$FN"
+          NEW=$(aws lambda publish-version --region "$REGION" --function-name "$FN" --query Version --output text)
+          CURRENT=$(aws lambda get-alias --region "$REGION" --function-name "$FN" --name live --query FunctionVersion --output text)
+          echo "NEW=$NEW" >> "$GITHUB_ENV"
+          echo "CURRENT=$CURRENT" >> "$GITHUB_ENV"
+
+      - name: Smoke test the new version before any traffic moves
+        if: steps.live.outputs.done == 'false'
+        run: |
+          set -euo pipefail
+          aws lambda invoke --region "$REGION" --function-name "$FN" --qualifier "$NEW" \
+            --cli-binary-format raw-in-base64-out \
+            --payload '{"rawPath":"/health","rawQueryString":"","requestContext":{"http":{"method":"GET"}}}' out.json >/dev/null
+          STATUS=$(jq -r '.statusCode' out.json)
+          if [ "$STATUS" != "200" ]; then echo "Smoke test returned $STATUS"; exit 1; fi
+
+      - name: Start the canary deployment
+        if: steps.live.outputs.done == 'false'
+        run: |
+          set -euo pipefail
+          jq -n --arg fn "$FN" --arg cur "$CURRENT" --arg new "$NEW" \
+            '{revisionType: "AppSpecContent", appSpecContent: {content: ({version: 0.0, Resources: [{myLambdaFunction: {Type: "AWS::Lambda::Function", Properties: {Name: $fn, Alias: "live", CurrentVersion: $cur, TargetVersion: $new}}}]} | tostring)}}' > revision.json
+          DEPLOY_ID=$(aws deploy create-deployment --region "$REGION" --application-name "$FN" \
+            --deployment-group-name "$FN" --deployment-config-name CodeDeployDefault.LambdaCanary10Percent5Minutes \
+            --revision file://revision.json --query deploymentId --output text)
+          echo "DEPLOY_ID=$DEPLOY_ID" >> "$GITHUB_ENV"
+
+      - name: Send traffic to the public URL during the canary
+        if: steps.live.outputs.done == 'false'
+        env:
+          FUNCTION_URL: ${{ secrets.FUNCTION_URL }}
+        run: |
+          set -uo pipefail
+          ( while true; do curl -s -o /dev/null "$FUNCTION_URL" || true; sleep 0.5; done ) &
+          aws deploy wait deployment-successful --region "$REGION" --deployment-id "$DEPLOY_ID"
+          RESULT=$?
+          kill "$!" 2>/dev/null || true
+          exit $RESULT
+
+      - name: Roll back if the run was cancelled or failed mid-deploy
+        if: ${{ cancelled() || failure() }}
+        run: |
+          if [ -n "${DEPLOY_ID:-}" ]; then
+            aws deploy stop-deployment --region "$REGION" --deployment-id "$DEPLOY_ID" --auto-rollback-enabled || true
+          fi
